@@ -17,7 +17,11 @@ assignees: ''
 - [ ] I updated to the latest version available
 - [ ] I cleared the cache of my browser
 
-**Release with the issue:**
+**Slider Button Card version:**
+
+<!-- The card version from the browser console banner, or the GitHub Release you installed. Not the Home Assistant version. -->
+
+**Home Assistant version:**
 
 **Last working release (if known):**
 
