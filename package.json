@@ -26,7 +26,7 @@
     "@material/mwc-textarea": "^0.27.0",
     "@material/mwc-textfield": "^0.27.0",
     "custom-card-helpers": "^1.6.6",
-    "fast-copy": "^2.1.1",
+    "fast-copy": "^2.2.0",
     "home-assistant-js-websocket": "^4.5.0",
     "lit": "^2.8.0"
   },
