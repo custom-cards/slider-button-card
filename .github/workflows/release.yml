@@ -4,27 +4,34 @@ on:
   release:
     types: [published]
 
+permissions:
+  contents: read
+
 jobs:
   release:
     name: Prepare release
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v1
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      # Build
       - name: Build the file
         run: |
-          cd /home/runner/work/slider-button-card/slider-button-card
-          npm install
+          npm ci
           npm run build
 
-      # Upload build file to the releas as an asset.
-      - name: Upload zip to release
-        uses: svenstaro/upload-release-action@v2-release
+      - name: Verify release artifact
+        run: |
+          set -euo pipefail
+          test -f dist/slider-button-card.js
+          PKG_VERSION=$(node -p "require('./package.json').version")
+          HACS_FILENAME=$(node -p "require('./hacs.json').filename")
+          test "$HACS_FILENAME" = "slider-button-card.js"
+          grep -F "$PKG_VERSION" dist/slider-button-card.js
 
+      - name: Upload release asset
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
-          repo_token: ${{ secrets.GITHUB_TOKEN }}
-          file: /home/runner/work/slider-button-card/slider-button-card/dist/slider-button-card.js
-          asset_name: slider-button-card.js
-          tag: ${{ github.ref }}
-          overwrite: true
+          files: dist/slider-button-card.js
+          fail_on_unmatched_files: true
