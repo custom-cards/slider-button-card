@@ -1,6 +1,9 @@
-# Contributing to the Slider button card by 
+# Contributing to the Slider button card
 
 Thanks for taking the time to contribute to this card.
+
+Originally created by M Hoog Antink ([@mattieha](https://github.com/mattieha)).
+Currently maintained by Rohan Kapoor ([@rohankapoorcom](https://github.com/rohankapoorcom)).
 
 ## Adding a new translation
 Steps for adding a new translation:
@@ -36,4 +39,4 @@ Add your translation to the `README.md` under the languages section:
 ```
 
 ### Create a PR
-Commit your changes and create a [Pull Request](https://github.com/mattieha/slider-button-card/pulls)
+Commit your changes and create a [Pull Request](https://github.com/custom-cards/slider-button-card/pulls)
