@@ -57,5 +57,8 @@
     "build": "npm run lint && npm run rollup",
     "lint": "eslint src/*.ts",
     "rollup": "rollup -c"
+  },
+  "overrides": {
+    "cross-spawn": "^6.0.10"
   }
 }
