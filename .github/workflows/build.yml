@@ -1,4 +1,4 @@
-name: 'Build'
+name: Build
 
 on:
   push:
@@ -8,13 +8,24 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
 jobs:
   build:
     name: Test build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v1
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Build
         run: |
-          npm install
+          npm ci
           npm run build
+      - name: Verify release artifact
+        run: |
+          set -euo pipefail
+          test -f dist/slider-button-card.js
+          PKG_VERSION=$(node -p "require('./package.json').version")
+          HACS_FILENAME=$(node -p "require('./hacs.json').filename")
+          test "$HACS_FILENAME" = "slider-button-card.js"
+          grep -F "$PKG_VERSION" dist/slider-button-card.js

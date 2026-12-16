@@ -1,30 +1,148 @@
 name: Release
 
+# Push a v* tag. The bundle is built with read-only contents permission, attached
+# to a draft for that tag, checked, and only then published. GitHub does not run
+# this workflow for a draft, and a release that is already published cannot gain
+# slider-button-card.js once immutable releases are enabled.
 on:
-  release:
-    types: [published]
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
 
 jobs:
-  release:
-    name: Prepare release
+  build:
+    name: Build release artifact
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v1
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      # Build
       - name: Build the file
         run: |
-          cd /home/runner/work/slider-button-card/slider-button-card
-          npm install
+          npm ci
           npm run build
 
-      # Upload build file to the releas as an asset.
-      - name: Upload zip to release
-        uses: svenstaro/upload-release-action@v2-release
+      - name: Verify release artifact
+        run: |
+          set -euo pipefail
+          test -f dist/slider-button-card.js
+          PKG_VERSION=$(node -p "require('./package.json').version")
+          HACS_FILENAME=$(node -p "require('./hacs.json').filename")
+          test "$HACS_FILENAME" = "slider-button-card.js"
+          grep -F "$PKG_VERSION" dist/slider-button-card.js
 
+      - name: Upload verified artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          repo_token: ${{ secrets.GITHUB_TOKEN }}
-          file: /home/runner/work/slider-button-card/slider-button-card/dist/slider-button-card.js
-          asset_name: slider-button-card.js
-          tag: ${{ github.ref }}
-          overwrite: true
+          name: slider-button-card
+          path: dist/slider-button-card.js
+          if-no-files-found: error
+          retention-days: 1
+
+  release:
+    name: Prepare release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download verified artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: slider-button-card
+          path: dist
+
+      - name: Check the release for this tag
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          test "${GITHUB_REF_TYPE}" = "tag"
+          test -n "${tag}"
+          test -f dist/slider-button-card.js
+          # gh release view reports "release not found" when the draft lookup
+          # misses and the published lookup fails for any reason, including
+          # 403, 429, and 500. Attach only on a real 404 from the published
+          # release endpoint. Any other status stops the job.
+          api_root="${GITHUB_API_URL:-https://api.github.com}"
+          http_status="$(
+            curl --silent --show-error \
+              --output /tmp/release.json \
+              --write-out '%{http_code}' \
+              --header "Authorization: Bearer ${GH_TOKEN}" \
+              --header "Accept: application/vnd.github+json" \
+              --header "X-GitHub-Api-Version: 2022-11-28" \
+              "${api_root}/repos/${GITHUB_REPOSITORY}/releases/tags/${tag}"
+          )"
+          case "${http_status}" in
+            200)
+              actual="$(jq -r '.tag_name' /tmp/release.json)"
+              if [ "${actual}" != "${tag}" ]; then
+                echo "Refusing to use release tag ${actual} for workflow tag ${tag}." >&2
+                exit 1
+              fi
+              draft="$(jq -r '.draft' /tmp/release.json)"
+              has_asset="$(jq -r 'any(.assets[]; .name == "slider-button-card.js")' /tmp/release.json)"
+              if [ "${draft}" = "true" ]; then
+                echo "mode=attach" >> "${GITHUB_OUTPUT}"
+              elif [ "${has_asset}" = "true" ]; then
+                echo "Release ${tag} is already published with slider-button-card.js."
+                echo "mode=skip" >> "${GITHUB_OUTPUT}"
+              else
+                echo "Release ${tag} is already published without slider-button-card.js." >&2
+                echo "An immutable release cannot accept the bundle after publication. Publish a replacement release under a new tag." >&2
+                exit 1
+              fi
+              ;;
+            404)
+              echo "mode=attach" >> "${GITHUB_OUTPUT}"
+              ;;
+            *)
+              echo "Release lookup for ${tag} failed with HTTP ${http_status}." >&2
+              cat /tmp/release.json >&2
+              exit 1
+              ;;
+          esac
+          grep -q '^mode=' "${GITHUB_OUTPUT}"
+
+      - name: Attach asset to the draft release
+        if: steps.release.outputs.mode == 'attach'
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
+        with:
+          tag_name: ${{ github.ref_name }}
+          target_commitish: ${{ github.sha }}
+          files: dist/slider-button-card.js
+          fail_on_unmatched_files: true
+          # Keep the release a draft until the next step sees the asset.
+          # v3.0.5 publishes after upload when draft is left unset.
+          draft: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
+
+      - name: Verify the draft has the asset
+        if: steps.release.outputs.mode == 'attach'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          gh release view "${tag}" --repo "${GITHUB_REPOSITORY}" --json isDraft,tagName,assets > /tmp/release.json
+          test "$(jq -r '.tagName' /tmp/release.json)" = "${tag}"
+          test "$(jq -r '.isDraft' /tmp/release.json)" = "true"
+          jq -e 'any(.assets[]; .name == "slider-button-card.js")' /tmp/release.json > /dev/null
+
+      - name: Publish the draft release
+        if: steps.release.outputs.mode == 'attach'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          if [[ "${tag}" == *-* ]]; then
+            gh release edit "${tag}" --repo "${GITHUB_REPOSITORY}" --draft=false --prerelease --latest=false
+          else
+            gh release edit "${tag}" --repo "${GITHUB_REPOSITORY}" --draft=false --latest
+          fi
