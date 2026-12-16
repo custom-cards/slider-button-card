@@ -1,0 +1,19 @@
+name: HACS validation
+description: Run the HACS repository validator from a digest-pinned image.
+
+inputs:
+  category:
+    description: Repository category passed to the HACS validator
+    required: true
+  github_token:
+    description: Token passed to the HACS validator
+    required: false
+    default: ${{ github.token }}
+
+runs:
+  using: docker
+  # hacs/action@d556e736723344f83838d08488c983a15381059a (22.5.0) only pins its
+  # manifest. That manifest still pulls the mutable ghcr.io/hacs/action:main tag.
+  # This is the :main index from hacs/integration@79c9f2a436a03dc38e5ed91defa1b8421bacd396
+  # (image created 2026-11-30).
+  image: "docker://ghcr.io/hacs/action@sha256:cd00fe11ceb74bd469c8511c32d37020c6bb42542d42d37a75be0878c28912a1"
