@@ -64,30 +64,49 @@ jobs:
           test "${GITHUB_REF_TYPE}" = "tag"
           test -n "${tag}"
           test -f dist/slider-button-card.js
-          if gh release view "${tag}" --repo "${GITHUB_REPOSITORY}" --json isDraft,tagName,assets > /tmp/release.json 2> /tmp/release.err; then
-            actual="$(jq -r '.tagName' /tmp/release.json)"
-            if [ "${actual}" != "${tag}" ]; then
-              echo "Refusing to use release tag ${actual} for workflow tag ${tag}." >&2
-              exit 1
-            fi
-            draft="$(jq -r '.isDraft' /tmp/release.json)"
-            has_asset="$(jq -r 'any(.assets[]; .name == "slider-button-card.js")' /tmp/release.json)"
-            if [ "${draft}" = "true" ]; then
+          # gh release view reports "release not found" when the draft lookup
+          # misses and the published lookup fails for any reason, including
+          # 403, 429, and 500. Attach only on a real 404 from the published
+          # release endpoint. Any other status stops the job.
+          api_root="${GITHUB_API_URL:-https://api.github.com}"
+          http_status="$(
+            curl --silent --show-error \
+              --output /tmp/release.json \
+              --write-out '%{http_code}' \
+              --header "Authorization: Bearer ${GH_TOKEN}" \
+              --header "Accept: application/vnd.github+json" \
+              --header "X-GitHub-Api-Version: 2022-11-28" \
+              "${api_root}/repos/${GITHUB_REPOSITORY}/releases/tags/${tag}"
+          )"
+          case "${http_status}" in
+            200)
+              actual="$(jq -r '.tag_name' /tmp/release.json)"
+              if [ "${actual}" != "${tag}" ]; then
+                echo "Refusing to use release tag ${actual} for workflow tag ${tag}." >&2
+                exit 1
+              fi
+              draft="$(jq -r '.draft' /tmp/release.json)"
+              has_asset="$(jq -r 'any(.assets[]; .name == "slider-button-card.js")' /tmp/release.json)"
+              if [ "${draft}" = "true" ]; then
+                echo "mode=attach" >> "${GITHUB_OUTPUT}"
+              elif [ "${has_asset}" = "true" ]; then
+                echo "Release ${tag} is already published with slider-button-card.js."
+                echo "mode=skip" >> "${GITHUB_OUTPUT}"
+              else
+                echo "Release ${tag} is already published without slider-button-card.js." >&2
+                echo "An immutable release cannot accept the bundle after publication. Publish a replacement release under a new tag." >&2
+                exit 1
+              fi
+              ;;
+            404)
               echo "mode=attach" >> "${GITHUB_OUTPUT}"
-            elif [ "${has_asset}" = "true" ]; then
-              echo "Release ${tag} is already published with slider-button-card.js."
-              echo "mode=skip" >> "${GITHUB_OUTPUT}"
-            else
-              echo "Release ${tag} is already published without slider-button-card.js." >&2
-              echo "An immutable release cannot accept the bundle after publication. Publish a replacement release under a new tag." >&2
+              ;;
+            *)
+              echo "Release lookup for ${tag} failed with HTTP ${http_status}." >&2
+              cat /tmp/release.json >&2
               exit 1
-            fi
-          elif grep -qi 'release not found' /tmp/release.err /tmp/release.json; then
-            echo "mode=attach" >> "${GITHUB_OUTPUT}"
-          else
-            cat /tmp/release.err >&2
-            exit 1
-          fi
+              ;;
+          esac
           grep -q '^mode=' "${GITHUB_OUTPUT}"
 
       - name: Attach asset to the draft release
