@@ -1,6 +1,5 @@
 import resolve from "rollup-plugin-node-resolve";
-import typescript from "rollup-plugin-typescript2";
-import babel from "rollup-plugin-babel";
+import esbuild from "rollup-plugin-esbuild";
 import serve from "rollup-plugin-serve";
 import { terser } from "rollup-plugin-terser";
 import ignoreWrapper  from './rollup-plugins/ignoreWrapper';
@@ -14,11 +13,8 @@ export default {
   },
   plugins: [
     resolve(),
-    typescript(),
+    esbuild({ target: "es2017" }),
     json(),
-    babel({
-      exclude: "node_modules/**",
-    }),
     terser(),
     serve({
       contentBase: "./dist",
