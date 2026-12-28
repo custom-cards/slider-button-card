@@ -1,7 +1,6 @@
-import typescript from 'rollup-plugin-typescript2';
+import esbuild from 'rollup-plugin-esbuild';
 import commonjs from 'rollup-plugin-commonjs';
 import nodeResolve from 'rollup-plugin-node-resolve';
-import babel from 'rollup-plugin-babel';
 import { terser } from 'rollup-plugin-terser';
 import ignoreWrapper from './rollup-plugins/ignoreWrapper';
 import serve from 'rollup-plugin-serve';
@@ -22,11 +21,8 @@ const serveopts = {
 const plugins = [
   nodeResolve({}),
   commonjs(),
-  typescript(),
+  esbuild({ target: 'es2017' }),
   json(),
-  babel({
-    exclude: 'node_modules/**',
-  }),
   dev && serve(serveopts),
   !dev && terser(),
   ignoreWrapper()
