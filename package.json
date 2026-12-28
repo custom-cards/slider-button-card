@@ -34,6 +34,8 @@
     "@rollup/plugin-json": "^4.1.0",
     "@typescript-eslint/eslint-plugin": "^2.34.0",
     "@typescript-eslint/parser": "^2.34.0",
+    "concurrently": "^8.2.2",
+    "esbuild": "^0.25.0",
     "eslint": "^6.8.0",
     "eslint-config-airbnb-base": "^14.2.1",
     "eslint-config-prettier": "^6.15.0",
@@ -42,15 +44,14 @@
     "prettier": "^1.19.1",
     "rollup": "^1.32.1",
     "rollup-plugin-commonjs": "^10.1.0",
+    "rollup-plugin-esbuild": "^6.2.1",
     "rollup-plugin-node-resolve": "^5.2.0",
     "rollup-plugin-serve": "^1.1.0",
     "rollup-plugin-terser": "^5.3.1",
-    "typescript": "^3.9.7",
-    "rollup-plugin-esbuild": "^6.2.1",
-    "esbuild": "^0.25.0"
+    "typescript": "^3.9.7"
   },
   "scripts": {
-    "start": "rollup -c rollup.config.dev.js --watch",
+    "start": "concurrently -n types,rollup \"tsc --noEmit --watch --preserveWatchOutput\" \"rollup -c rollup.config.dev.js --watch\"",
     "build": "npm run lint && npm run typecheck && npm run rollup",
     "lint": "eslint src/*.ts",
     "rollup": "rollup -c",
