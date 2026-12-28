@@ -51,7 +51,7 @@
     "typescript": "^3.9.7"
   },
   "scripts": {
-    "start": "concurrently -n types,rollup \"tsc --noEmit --watch --preserveWatchOutput\" \"rollup -c rollup.config.dev.js --watch\"",
+    "start": "concurrently --kill-others -n types,rollup \"tsc --noEmit --watch --preserveWatchOutput\" \"rollup -c rollup.config.dev.js --watch\"",
     "build": "npm run lint && npm run typecheck && npm run rollup",
     "lint": "eslint src/*.ts",
     "rollup": "rollup -c",
